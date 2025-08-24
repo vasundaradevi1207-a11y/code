@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Task Manager with Login</title>
+  <style>
+    body { margin:0; font-family: Arial, sans-serif; }
+    .navbar { display:flex; justify-content:space-between; align-items:center; background:#333; color:white; padding:10px; }
+    .menu { display:none; flex-direction:column; position:fixed; top:0; left:0; width:200px; height:100%; background:#444; padding-top:20px; }
+    .menu a { padding:10px; color:white; text-decoration:none; display:block; }
+    .menu a:hover { background:#666; }
+    .content { display:none; padding:20px; }
+    .active { display:block; }
+    .column { width:45%; float:left; margin:2%; padding:10px; border:1px solid #ccc; border-radius:8px; min-height:200px; }
+    .task { border:1px solid #ddd; padding:10px; border-radius:5px; margin-bottom:10px; background:#f9f9f9; }
+    .login-container { display:flex; justify-content:center; align-items:center; height:100vh; }
+    .login-box { background:#fff; padding:20px; border:1px solid #ccc; border-radius:8px; width:300px; }
+    .login-box input { width:100%; padding:8px; margin:8px 0; }
+    .login-box button { width:100%; padding:10px; background:#333; color:white; border:none; cursor:pointer; border-radius:5px; }
+    .login-box button:hover { background:#555; }
+    table { border-collapse:collapse; width:100%; margin-top:10px; }
+    th, td { border:1px solid #ccc; text-align:center; padding:5px; }
+    td { height:60px; vertical-align:top; cursor:pointer; }
+    td:hover { background:#f0f0f0; }
+    #eventList div { border:1px solid #ddd; padding:5px; margin-bottom:5px; border-radius:5px; }
+  </style>
+</head>
+<body>
+
+<!-- Login Page -->
+<div id="loginPage" class="login-container">
+  <div class="login-box">
+    <h2>Login</h2>
+    <input type="text" id="username" placeholder="Username">
+    <input type="password" id="password" placeholder="Password">
+    <button onclick="login()">Login</button>
+  </div>
+</div>
+
+<!-- Main Website -->
+<div id="mainWebsite" style="display:none;">
+  <div class="navbar">
+    <span onclick="toggleMenu()">☰ Menu</span>
+    <h2>Task Manager</h2>
+  </div>
+
+  <div id="menu" class="menu">
+    <a href="#" onclick="showContent('home')">Home</a>
+    <a href="#" onclick="showContent('profile')">Profile</a>
+    <a href="#" onclick="showContent('addtask')">Add Task</a>
+    <a href="#" onclick="showContent('calendar')">Calendar</a>
+    <a href="#" onclick="showContent('reminder')">Quick Reminder</a>
+  </div>
+
+  <!-- Home -->
+  <div id="home" class="content home">
+    <div class="column">
+      <h3>Pending Tasks</h3>
+      <div id="pendingTasks"></div>
+    </div>
+    <div class="column">
+      <h3>Completed Tasks</h3>
+      <div id="completedTasks"></div>
+    </div>
+  </div>
+
+  <!-- Profile -->
+  <div id="profile" class="content">
+    <h3>Profile Details</h3>
+    <form id="profileForm">
+      <label>Name:</label><br>
+      <input type="text" id="pname"><br>
+      <label>Email:</label><br>
+      <input type="email" id="pemail"><br>
+      <label>Gender:</label><br>
+      <select id="pgender"><option>Male</option><option>Female</option><option>Other</option></select><br>
+      <label>Date of Birth:</label><br>
+      <input type="date" id="pdob"><br>
+      <label>Blood Group:</label><br>
+      <input type="text" id="pblood"><br><br>
+      <button type="button" onclick="saveProfile()">Save</button>
+    </form>
+  </div>
+
+  <!-- Add Task -->
+  <div id="addtask" class="content">
+    <h3>Add Task</h3>
+    <label>Task Name:</label><br>
+    <input type="text" id="taskname"><br>
+    <label>Topic:</label><br>
+    <input type="text" id="topic"><br>
+    <label>Deadline:</label><br>
+    <input type="datetime-local" id="deadline"><br><br>
+    <button onclick="saveTask()" style="float:right;">Done</button>
+  </div>
+
+  <!-- Calendar -->
+  <div id="calendar" class="content">
+    <h3>Monthly Calendar</h3>
+    <div id="calendarTasks"></div>
+    <div id="eventList"></div>
+  </div>
+
+  <!-- Quick Reminder -->
+  <div id="reminder" class="content">
+    <h3>Quick Reminder</h3>
+    <input type="text" id="reminderText" placeholder="Reminder">
+    <input type="number" id="reminderTime" placeholder="Seconds">
+    <button onclick="setReminder()">Set Reminder</button>
+  </div>
+</div>
+
+<script>
+// ---------------- Login ----------------
+function login() {
+  let u = document.getElementById("username").value;
+  let p = document.getElementById("password").value;
+  if (u && p) {
+    document.getElementById("loginPage").style.display = "none";
+    document.getElementById("mainWebsite").style.display = "block";
+    showContent('home');
+  } else {
+    alert("Enter username and password!");
+  }
+}
+
+function toggleMenu() {
+  let menu = document.getElementById("menu");
+  menu.style.display = (menu.style.display === "flex") ? "none" : "flex";
+}
+
+function showContent(id) {
+  let sections = document.querySelectorAll(".content");
+  sections.forEach(s => s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+  document.getElementById("menu").style.display = "none";
+  if (id === "calendar") renderCalendar();
+}
+
+function saveProfile() {
+  alert("Profile saved!");
+}
+
+// ---------------- Tasks ----------------
+function saveTask() {
+  const name = document.getElementById("taskname").value;
+  const topic = document.getElementById("topic").value;
+  const deadline = document.getElementById("deadline").value;
+
+  if (!name || !topic || !deadline) {
+    alert("Please fill all fields!");
+    return;
+  }
+
+  const taskDiv = document.createElement("div");
+  taskDiv.className = "task";
+
+  // Deadline timer
+  const deadlineTime = new Date(deadline).getTime();
+  const timerSpan = document.createElement("span");
+  timerSpan.style.display = "block";
+  timerSpan.style.marginTop = "5px";
+  updateTimer(timerSpan, deadlineTime);
+  const timerInterval = setInterval(() => updateTimer(timerSpan, deadlineTime), 1000);
+
+  taskDiv.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <strong>${name}</strong>
+      <button onclick="editTask(this)" style="background:#007bff;color:#fff;border:none;padding:4px 8px;border-radius:5px;cursor:pointer;">Edit</button>
+    </div>
+    <p>Topic: ${topic}</p>
+    <p>Deadline: ${deadline}</p>
+  `;
+
+  // Delete button
+  const deleteBtn = document.createElement("button");
+  deleteBtn.textContent = "Delete";
+  deleteBtn.style.background = "red";
+  deleteBtn.style.color = "white";
+  deleteBtn.style.border = "none";
+  deleteBtn.style.padding = "4px 8px";
+  deleteBtn.style.borderRadius = "5px";
+  deleteBtn.style.cursor = "pointer";
+  deleteBtn.style.marginTop = "10px";
+  deleteBtn.onclick = () => { clearInterval(timerInterval); taskDiv.remove(); };
+
+  // Complete button
+  const completeBtn = document.createElement("button");
+  completeBtn.textContent = "Complete";
+  completeBtn.style.background = "green";
+  completeBtn.style.color = "white";
+  completeBtn.style.border = "none";
+  completeBtn.style.padding = "4px 8px";
+  completeBtn.style.borderRadius = "5px";
+  completeBtn.style.cursor = "pointer";
+  completeBtn.style.marginLeft = "10px";
+  completeBtn.onclick = () => {
+    clearInterval(timerInterval);
+    timerSpan.remove();
+    document.getElementById("completedTasks").appendChild(taskDiv);
+    deleteBtn.remove();
+    completeBtn.remove();
+    taskDiv.style.background = "#d4edda";
+  };
+
+  taskDiv.appendChild(timerSpan);
+  taskDiv.appendChild(deleteBtn);
+  taskDiv.appendChild(completeBtn);
+
+  document.getElementById("pendingTasks").appendChild(taskDiv);
+
+  document.getElementById("taskname").value = "";
+  document.getElementById("topic").value = "";
+  document.getElementById("deadline").value = "";
+  showContent('home');
+}
+
+function updateTimer(element, deadlineTime) {
+  const now = new Date().getTime();
+  const distance = deadlineTime - now;
+  if (distance <= 0) {
+    element.textContent = "⏰ Deadline Passed!";
+    element.style.color = "red";
+    return;
+  }
+  const days = Math.floor(distance / (1000 * 60 * 60 * 24));
+  const hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+  const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+  const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+  element.textContent = ⏳ Time Left: ${days}d ${hours}h ${minutes}m ${seconds}s;
+}
+
+function editTask(button) {
+  const taskDiv = button.parentElement.parentElement;
+  const taskName = taskDiv.querySelector("strong").textContent;
+  const topic = taskDiv.querySelector("p:nth-of-type(1)").textContent.replace("Topic: ", "");
+  const deadline = taskDiv.querySelector("p:nth-of-type(2)").textContent.replace("Deadline: ", "");
+  document.getElementById("taskname").value = taskName;
+  document.getElementById("topic").value = topic;
+  document.getElementById("deadline").value = deadline;
+  taskDiv.remove();
+  showContent('addtask');
+}
+
+// ---------------- Quick Reminder ----------------
+function setReminder() {
+  const text = document.getElementById("reminderText").value;
+  const time = document.getElementById("reminderTime").value;
+  if (!text || !time) { alert("Enter reminder and time!"); return; }
+  setTimeout(() => alert("Reminder: " + text), time * 1000);
+  document.getElementById("reminderText").value = "";
+  document.getElementById("reminderTime").value = "";
+}
+
+// ---------------- Calendar ----------------
+let events = {};
+
+function renderCalendar() {
+  const calendarDiv = document.getElementById("calendarTasks");
+  calendarDiv.innerHTML = "";
+
+  const now = new Date();
+  const month = now.getMonth();
+  const year = now.getFullYear();
+
+  const firstDay = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+  const monthNames = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+
+  const title = document.createElement("h4");
+  title.textContent = monthNames[month] + " " + year;
+  calendarDiv.appendChild(title);
+
+  const table = document.createElement("table");
+  const headerRow = document.createElement("tr");
+  ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].forEach(d => {
+    let th = document.createElement("th");
+    th.textContent = d;
+    headerRow.appendChild(th);
+  });
+  table.appendChild(headerRow);
+
+  let row = document.createElement("tr");
+  for (let i = 0; i < firstDay; i++) {
+    row.appendChild(document.createElement("td"));
+  }
+
+  for (let day = 1; day <= daysInMonth; day++) {
+    if ((row.children.length) % 7 === 0) {
+      table.appendChild(row);
+      row = document.createElement("tr");
+    }
+    let cell = document.createElement("td");
+    cell.textContent = day;
+    cell.onclick = () => addEvent(year, month, day);
+    row.appendChild(cell);
+  }
+
+  if (row.children.length > 0) table.appendChild(row);
+  calendarDiv.appendChild(table);
+  showEvents();
+}
+
+function addEvent(year, month, day) {
+  const dateKey = ${year}-${month+1}-${day};
+  const text = prompt("Enter event note:");
+  if (!text) return;
+  const time = prompt("Enter time (e.g. 14:30):") || "All Day";
+  if (!events[dateKey]) events[dateKey] = [];
+  events[dateKey].push({time, text});
+  showEvents();
+}
+
+function showEvents() {
+  const listDiv = document.getElementById("eventList");
+  listDiv.innerHTML = "<h4>Events</h4>";
+  for (let date in events) {
+    let div = document.createElement("div");
+    div.innerHTML = <strong>${date}</strong><br>;
+    events[date].forEach(ev => {
+      div.innerHTML += 🕒 ${ev.time} - ${ev.text}<br>;
+    });
+    listDiv.appendChild(div);
+  }
+}
+</script>
+
+</body>
+</html>
